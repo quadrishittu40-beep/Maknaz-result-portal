@@ -45,6 +45,8 @@ module.exports = async function handler(req, res) {
       token,
       name: account.display_name || email,
       role: account.role,
+      email,
+      id: authUser.id,
       expiresIn: lib.SESSION_TTL_SECONDS,
     });
   } catch (err) {

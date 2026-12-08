@@ -17,6 +17,10 @@ let studentCurrent = [];
 let studentAll = [];
 
 var SESSION_KEY = "maknaz.session";
+// Display-only identity of the signed-in staff member.
+var signedInName = "";
+var signedInId = "";
+var signedInEmail = "";
 
 const $ = id => document.getElementById(id);
 
@@ -136,6 +140,20 @@ $("loginEmail").required = type === "staff";
 $("loginStudentId").required = type === "student";
 };
 
+// Populate My Account from the identity captured at sign-in, then refine it
+// with the address from /api/staff when the user is allowed to read it.
+async function loadAccount(){
+$("passwordMsg").classList.add("hidden");
+$("accountEmail").textContent = signedInEmail || signedInName || "\u2014";
+if(!signedInEmail){
+try{
+const list = await api("GET","/api/staff");
+const mine = list.find(a => a.id === signedInId);
+if(mine && mine.email) $("accountEmail").textContent = mine.email;
+}catch(e){ /* not an admin, or offline: the fallback is fine */ }
+}
+}
+
 window.backHome = function(){
 $("loginPage").classList.add("hidden");
 $("landing").classList.remove("hidden");
@@ -155,6 +173,9 @@ email: $("loginEmail").value.trim(),
 password: $("loginPassword").value
 });
 token = data.token;
+signedInName = data.name || "";
+signedInId = data.id || "";
+signedInEmail = data.email || "";
 $("loginPage").classList.add("hidden");
 $("staffPortal").classList.remove("hidden");
 $("staffName").textContent = data.name || "";

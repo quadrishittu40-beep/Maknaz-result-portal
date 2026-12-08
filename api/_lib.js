@@ -160,6 +160,21 @@ function requireStaff(req, res) {
   return user;
 }
 
+// Stricter guard for account management: only admins may add staff or
+// change another user's role.
+function requireAdmin(req, res) {
+  const user = currentUser(req);
+  if (!user) {
+    fail(res, 401, 'Your session has expired. Please sign in again.');
+    return null;
+  }
+  if (user.r !== 'admin') {
+    fail(res, 403, 'Administrator access only.');
+    return null;
+  }
+  return user;
+}
+
 // ---------------------------------------------------------------- auth
 
 // Supabase Auth (GoTrue) password grant. Used for staff email/password and
@@ -230,6 +245,16 @@ async function authAdmin(path, method, body) {
   return data;
 }
 
+// Fetch one auth user by id (used to look up the signed-in user's email).
+async function authUserById(id) {
+  try {
+    return await authAdmin('users/' + encodeURIComponent(id), 'GET');
+  } catch (err) {
+    if (err.status === 404) return null;
+    throw err;
+  }
+}
+
 // Find or create the auth user backing a student, and return its id.
 async function ensureStudentAuthUser(email, password) {
   try {
@@ -284,6 +309,15 @@ function toStudent(row) {
   };
 }
 
+function toStaffAccount(row) {
+  if (!row) return null;
+  return {
+    id: row.user_id,
+    name: row.display_name || '',
+    role: row.role,
+  };
+}
+
 function toResult(row) {
   if (!row) return null;
   return {
@@ -315,12 +349,15 @@ module.exports = {
   verifyToken,
   currentUser,
   requireStaff,
+  requireAdmin,
   studentEmail,
   authLogin,
   authAdmin,
+  authUserById,
   ensureStudentAuthUser,
   gradeForScore,
   toStudent,
   toResult,
+  toStaffAccount,
   env,
 };
