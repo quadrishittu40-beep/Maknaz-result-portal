@@ -1,0 +1,73 @@
+// /api/students
+//   GET  -> list all students            (staff)
+//   POST -> register a student           (staff)
+const lib = require('./_lib');
+
+module.exports = async function handler(req, res) {
+  if (req.method === 'OPTIONS') return lib.send(res, 204, {});
+  try {
+    if (req.method === 'GET') {
+      if (!lib.requireStaff(req, res)) return;
+      const rows = await lib.sb('portal_students?select=*&order=created_at.desc');
+      return lib.send(res, 200, (rows || []).map(lib.toStudent));
+    }
+
+    if (req.method === 'POST') {
+      const staff = lib.requireStaff(req, res);
+      if (!staff) return;
+
+      const body = await lib.readBody(req);
+      const name = String(body.name || '').trim();
+      const className = String(body.className || '').trim();
+      const session = String(body.session || '').trim();
+      const password = String(body.password || '');
+
+      if (!name) return lib.fail(res, 400, 'Student name is required.');
+      if (!className) return lib.fail(res, 400, 'Class is required.');
+      if (!session) return lib.fail(res, 400, 'Session is required.');
+      if (password.length < 6) {
+        return lib.fail(res, 400, 'Student password must be at least 6 characters.');
+      }
+
+      // Generate the id server-side so concurrent registrations cannot clash.
+      const idRows = await lib.sb('rpc/portal_next_student_id', { method: 'POST', body: {} });
+      const studentId = typeof idRows === 'string' ? idRows : idRows && idRows[0];
+      if (!studentId) throw new Error('Could not generate a Student ID');
+
+      // Create the auth user first; without it the student could never log in.
+      const authUserId = await lib.ensureStudentAuthUser(
+        lib.studentEmail(studentId),
+        password
+      );
+
+      const inserted = await lib.sb('portal_students', {
+        method: 'POST',
+        headers: { Prefer: 'return=representation' },
+        body: {
+          id: studentId,
+          auth_user_id: authUserId,
+          name,
+          date_of_birth: String(body.dateOfBirth || '').trim() || null,
+          gender: String(body.gender || '').trim() || null,
+          class_name: className,
+          session,
+          guardian: String(body.guardian || '').trim() || null,
+          phone: String(body.phone || '').trim() || null,
+          status: 'Active',
+        },
+      });
+
+      const row = Array.isArray(inserted) ? inserted[0] : inserted;
+      return lib.send(res, 201, { student: lib.toStudent(row) });
+    }
+
+    return lib.fail(res, 405, 'Method not allowed');
+  } catch (err) {
+    console.error('students failed:', err);
+    if (err.status === 409) {
+      return lib.fail(res, 409, 'That Student ID already exists. Try again.');
+    }
+    const status = err.status && err.status < 500 ? err.status : 500;
+    return lib.fail(res, status, status === 500 ? 'Could not complete the request. Try again.' : err.message);
+  }
+};
