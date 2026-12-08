@@ -77,7 +77,8 @@ function studentRow(over) {
   return Object.assign({
     id: 'MIA-2026-0001', auth_user_id: STUDENT_UID, name: 'Aisha Bello',
     date_of_birth: '2011-04-02', gender: 'Female', class_name: 'Primary 5',
-    session: '2026/2027', guardian: 'Mr Bello', phone: '0800', status: 'Active',
+    session: '2026/2027', guardian: 'Mr Bello', phone: '0800',
+    email: 'aisha@example.com', status: 'Active',
   }, over || {});
 }
 
@@ -359,6 +360,107 @@ async function main() {
   r = await call(handlePassword, { method: 'POST', token: staffToken(), body: { currentPassword: 'a', newPassword: 'abcdef' } });
   ok(r.statusCode === 500, 'upstream failure -> 500');
   ok(!/boom/.test(r.payload.message), 'internal auth detail not leaked');
+
+  console.log('\n=== result reminders ===');
+  const reminders = require('../api/_reminders');
+
+  // The email body must carry the real figures and never raw HTML.
+  const mail = reminders.buildEmail(
+    { id: 'MIA-2026-0001', name: 'Aisha <script>bello</script>' },
+    { subject: 'Tawheed', session: '2026/2027', term: 'First Term', score: 82, grade: 'A', examination: 'CBT' }
+  );
+  ok(/Tawheed/.test(mail.subject), 'subject names the subject');
+  ok(/82%/.test(mail.html) && />A</.test(mail.html), 'html shows score and grade');
+  ok(!/<script>/.test(mail.html), 'student name is HTML-escaped');
+  ok(/MIA-2026-0001/.test(mail.text), 'text version includes the Student ID');
+
+  // No address on file: nothing is sent and no row is written.
+  delete process.env.RESEND_API_KEY;
+  route('portal_reminders', () => ({ status: 201, body: { id: 'r1' } }));
+  let out = await reminders.notifyNewResult({ id: 'MIA-2026-0001', name: 'Aisha', email: '' }, { id: 'res1', subject: 'Tawheed' });
+  ok(out.status === 'no-email', 'student without an email -> no reminder', out);
+
+  // Address present but provider not configured: recorded, not lost.
+  let recordBody = null;
+  route('portal_reminders', (u, o) => {
+    if (o.method === 'POST') { recordBody = JSON.parse(o.body); return { status: 201, body: { id: 'rec-1', ...recordBody } }; }
+    return { status: 200, body: [] };
+  });
+  out = await reminders.notifyNewResult({ id: 'MIA-2026-0001', name: 'Aisha', email: 'aisha@example.com' }, { id: 'res1', subject: 'Tawheed' });
+  ok(out.status === 'not-configured', 'missing API key -> skipped, not silently dropped', out);
+  ok(recordBody && recordBody.status === 'skipped', 'skip is recorded in portal_reminders', recordBody);
+  ok(recordBody && recordBody.result_id === 'res1', 'reminder is tied to the result');
+
+  // Configured: a real send is attempted and marked sent.
+  process.env.RESEND_API_KEY = 'test-key';
+  let sentTo = null;
+  route('api.resend.com/emails', (u, o) => {
+    const b = JSON.parse(o.body);
+    sentTo = b.to && b.to[0];
+    return { status: 200, body: { id: 'msg_123' } };
+  });
+  let patched = null;
+  route('portal_reminders', (u, o) => {
+    if (o.method === 'POST') return { status: 201, body: { id: 'rec-2' } };
+    if (o.method === 'PATCH') { patched = JSON.parse(o.body); return { status: 200, body: [] }; }
+    return { status: 200, body: [] };
+  });
+  out = await reminders.notifyNewResult({ id: 'MIA-2026-0001', name: 'Aisha', email: 'aisha@example.com' }, { id: 'res1', subject: 'Tawheed', score: 82, grade: 'A' });
+  ok(out.status === 'sent', 'reminder sent when configured', out);
+  ok(sentTo === 'aisha@example.com', 'sent to the student address');
+  ok(patched && patched.status === 'sent' && patched.provider_id === 'msg_123', 'provider id recorded', patched);
+
+  // Duplicate claim: the unique index refuses, so no second email goes out.
+  route('portal_reminders', () => ({ status: 409, body: { code: '23505', message: 'duplicate key' } }));
+  out = await reminders.notifyNewResult({ id: 'MIA-2026-0001', name: 'Aisha', email: 'aisha@example.com' }, { id: 'res1', subject: 'Tawheed' });
+  ok(out.status === 'already-sent', 'same result is never emailed twice', out);
+
+  // Provider rejects: recorded as failed, and the caller is told.
+  route('portal_reminders', (u, o) => {
+    if (o.method === 'POST') return { status: 201, body: { id: 'rec-3' } };
+    return { status: 200, body: [] };
+  });
+  route('api.resend.com/emails', () => ({ status: 422, body: { message: 'Invalid from address' } }));
+  let failPatch = null;
+  route('portal_reminders', (u, o) => {
+    if (o.method === 'POST') return { status: 201, body: { id: 'rec-3' } };
+    if (o.method === 'PATCH') { failPatch = JSON.parse(o.body); return { status: 200, body: [] }; }
+    return { status: 200, body: [] };
+  });
+  out = await reminders.notifyNewResult({ id: 'MIA-2026-0001', name: 'Aisha', email: 'aisha@example.com' }, { id: 'res2', subject: 'Fiqh' });
+  ok(out.status === 'failed', 'provider rejection -> failed', out);
+  ok(failPatch && failPatch.status === 'failed' && /Invalid from/.test(failPatch.error), 'failure reason recorded', failPatch);
+
+  delete process.env.RESEND_API_KEY;
+
+  console.log('\n=== result save is not broken by email problems ===');
+  // A student WITH an email, saved while the mail provider is unreachable.
+  route('portal_students', () => ({ status: 200, body: [
+    { id: 'MIA-2026-0001', name: 'Aisha Bello', email: 'aisha@example.com' },
+  ] }));
+  route('portal_results', () => ({ status: 201, body: {
+    id: 'res-9', student_id: 'MIA-2026-0001', student_name: 'Aisha Bello',
+    session: '2026/2027', term: 'First Term', class_name: 'Primary 5',
+    subject: 'Tawheed', examination: 'CBT', score: 80, grade: 'A',
+  } }));
+  route('portal_reminders', () => ({ status: 201, body: { id: 'rec-9' } }));
+  process.env.RESEND_API_KEY = 'test-key';
+  route('api.resend.com/emails', () => ({ status: 500, body: { message: 'provider down' } }));
+  r = await call(handleResults, { method: 'POST', token: staffToken(), body: {
+    studentId: 'MIA-2026-0001', session: '2026/2027', term: 'First Term',
+    className: 'Primary 5', subject: 'Tawheed', totalQuestions: 10, correctAnswers: 8,
+  } });
+  ok(r.statusCode === 201, 'result still saves when the email provider fails', r.payload);
+  ok(r.payload.reminder === 'failed', 'the failure is reported, not hidden', r.payload.reminder);
+
+  // Same save with the provider working.
+  route('api.resend.com/emails', () => ({ status: 200, body: { id: 'msg_x' } }));
+  r = await call(handleResults, { method: 'POST', token: staffToken(), body: {
+    studentId: 'MIA-2026-0001', session: '2026/2027', term: 'First Term',
+    className: 'Primary 5', subject: 'Fiqh', totalQuestions: 10, correctAnswers: 9,
+  } });
+  ok(r.statusCode === 201 && r.payload.reminder === 'sent', 'reminder reported as sent', r.payload.reminder);
+  delete process.env.RESEND_API_KEY;
 
   console.log('\n' + '-'.repeat(46));
   console.log(pass + ' passed, ' + fail + ' failed');

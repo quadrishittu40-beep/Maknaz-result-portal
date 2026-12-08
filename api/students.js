@@ -29,6 +29,11 @@ module.exports = async function handler(req, res) {
         return lib.fail(res, 400, 'Student password must be at least 6 characters.');
       }
 
+      const studentEmail = String(body.email || '').trim().toLowerCase();
+      if (studentEmail && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(studentEmail)) {
+        return lib.fail(res, 400, 'Enter a valid email address, or leave it blank.');
+      }
+
       // Generate the id server-side so concurrent registrations cannot clash.
       const idRows = await lib.sb('rpc/portal_next_student_id', { method: 'POST', body: {} });
       const studentId = typeof idRows === 'string' ? idRows : idRows && idRows[0];
@@ -53,6 +58,7 @@ module.exports = async function handler(req, res) {
           session,
           guardian: String(body.guardian || '').trim() || null,
           phone: String(body.phone || '').trim() || null,
+          email: studentEmail || null,
           status: 'Active',
         },
       });

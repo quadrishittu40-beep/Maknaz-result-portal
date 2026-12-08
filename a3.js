@@ -17,6 +17,7 @@ className: $("className").value.trim(),
 session: $("session").value.trim(),
 guardian: $("guardian").value.trim(),
 phone: $("phone").value.trim(),
+email: $("studentEmail").value.trim(),
 password: $("studentPassword").value
 });
 msg("registerMsg", "Student registered successfully. Student ID: " + data.student.id);
@@ -49,7 +50,13 @@ totalQuestions, correctAnswers,
 score: Number($("score").value),
 grade: $("grade").value
 });
-msg("resultMsg", "Result saved. Score " + data.score + "% \u2014 Grade " + data.grade + ".");
+const remindNote =
+data.reminder === "sent" ? " Reminder emailed to the student." :
+data.reminder === "failed" ? " (The reminder email could not be sent.)" :
+data.reminder === "no-email" ? " (No student email on file, so no reminder was sent.)" :
+data.reminder === "not-configured" ? " (Reminder emails are not set up yet.)" :
+data.reminder === "already-sent" ? " (Reminder already sent for this result.)" : "";
+msg("resultMsg", "Result saved. Score " + data.score + "% \u2014 Grade " + data.grade + "." + remindNote);
 e.target.reset();
 $("score").placeholder = "";
 await refreshStaff();
