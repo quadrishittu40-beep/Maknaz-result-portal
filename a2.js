@@ -38,8 +38,9 @@ ${s.status === "Graduated" ? "" :
 </tr>`).join("") :
 `<tr><td colspan="6">No students found.</td></tr>`;
 }
-$("studentSearch").addEventListener("input", renderStudents);
-$("studentTable").addEventListener("click", async function(e){
+// Guarded: a renamed element id must not kill every handler below it.
+$("studentSearch")?.addEventListener("input", renderStudents);
+$("studentTable")?.addEventListener("click", async function(e){
 const b = e.target.closest("button");
 if(!b) return;
 try{
@@ -66,5 +67,8 @@ if(!confirm("Mark this student as graduated?")) return;
 await api("PUT","/api/students/" + encodeURIComponent(b.dataset.graduate) + "/graduate");
 await refreshStaff();
 }
-}catch(err){ alert(err.message); }
+}catch(err){
+if(err.status === 401){ staffLogout(); return; }
+alert(err.message);
+}
 });
