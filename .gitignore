@@ -1,0 +1,21 @@
+# dependencies
+node_modules/
+
+# local environment / secrets - never commit these
+.env
+.env.*
+!.env.example
+*.pem
+serviceAccount*.json
+
+# logs & OS noise
+*.log
+.DS_Store
+Thumbs.db
+
+# editors
+.vscode/
+.idea/
+
+# Vercel
+.vercel

@@ -6,7 +6,9 @@ allStudents.map(s =>
 }
 $("studentForm").addEventListener("submit", async function(e){
 e.preventDefault();
+const submit = e.target.querySelector('button[type="submit"]');
 try{
+setBusy(submit, true, "SAVING\u2026");
 const data = await api("POST","/api/students",{
 name: $("studentName").value.trim(),
 dateOfBirth: $("dob").value,
@@ -22,31 +24,38 @@ e.target.reset();
 await refreshStaff();
 }catch(err){
 msg("registerMsg", err.message || "Could not register student.", true);
+}finally{
+setBusy(submit, false);
 }
 });
+
 $("resultForm").addEventListener("submit", async function(e){
 e.preventDefault();
+const submit = e.target.querySelector('button[type="submit"]');
 try{
+setBusy(submit, true, "SAVING\u2026");
 const totalQuestions = Number($("totalQuestions").value);
 const correctAnswers = Number($("correctAnswers").value);
-let score = Number($("score").value);
-if(totalQuestions > 0 && correctAnswers >= 0 && correctAnswers <= totalQuestions){
-score = Math.round((correctAnswers / totalQuestions) * 100);
-}
-await api("POST","/api/results",{
+const data = await api("POST","/api/results",{
 studentId: $("resultStudent").value,
 session: $("resultSession").value.trim(),
 term: $("term").value,
 className: $("resultClass").value.trim(),
 subject: $("subject").value.trim(),
 examination: $("examination").value.trim(),
-totalQuestions, correctAnswers, score,
+totalQuestions, correctAnswers,
+// Sent only as a fallback: the server derives the score from the question
+// counts and always derives the grade itself.
+score: Number($("score").value),
 grade: $("grade").value
 });
-msg("resultMsg", "Result saved successfully.");
+msg("resultMsg", "Result saved. Score " + data.score + "% \u2014 Grade " + data.grade + ".");
 e.target.reset();
+$("score").placeholder = "";
 await refreshStaff();
 }catch(err){
 msg("resultMsg", err.message || "Could not save result.", true);
+}finally{
+setBusy(submit, false);
 }
 });

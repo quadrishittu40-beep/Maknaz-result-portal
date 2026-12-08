@@ -15,12 +15,9 @@ $("recordsTable").innerHTML = list.length ? list.map(r => `
 `<tr><td colspan="8">No result records found.</td></tr>`;
 }
 $("recordSearch").addEventListener("input", renderRecords);
-function resetSession(){
-token = "";
-currentStudent = null;
-allStudents = [];
-allResults = [];
-}
+
+// resetSession() now lives in a1.js so there is a single definition.
+
 window.staffLogout = function(){
 resetSession();
 $("staffPortal").classList.add("hidden");
@@ -35,10 +32,31 @@ window.studentSection = function(id){
 document.querySelectorAll("#studentPortal .section").forEach(x => x.classList.remove("active"));
 $(id).classList.add("active");
 };
+
+// Pick the "current" term without silently falling back to an older term.
+// If the newest term in the current session has no results yet, say so
+// instead of presenting last term's sheet as current.
+function splitCurrentTerm(results, student){
+const order = ["Third Term","Second Term","First Term"];
+const inSession = results.filter(r => r.session === student.session);
+const present = order.filter(t => inSession.some(r => r.term === t));
+if(!present.length){
+return { current: [], previous: results, currentTerm: null, pending: true };
+}
+const currentTerm = present[0];
+const current = inSession.filter(r => r.term === currentTerm);
+
+// Remove by object identity, never by id: a result without an id must not
+// swallow every other result.
+const currentSet = new Set(current);
+const previous = results.filter(r => !currentSet.has(r));
+return { current, previous, currentTerm, pending: false };
+}
+
 async function loadStudentPortal(){
 const data = await api("GET","/api/me");
 currentStudent = data.student;
-const results = data.results.slice().sort((a,b) => new Date(b.date || 0) - new Date(a.date || 0));
+const results = (data.results || []).slice().sort((a,b) => new Date(b.date || 0) - new Date(a.date || 0));
 $("welcomeStudent").textContent = `Welcome, ${currentStudent.name}`;
 $("studentBasic").textContent =
 `${currentStudent.id} \u2022 ${currentStudent.className} \u2022 ${currentStudent.session}`;
@@ -53,17 +71,17 @@ list.map(x => `<tr>
 <td>${escapeHTML(x.subject)}</td><td>${escapeHTML(x.examination)}</td>
 <td>${escapeHTML(x.score)}%</td><td>${escapeHTML(x.grade)}</td>
 </tr>`).join("") + `</tbody></table>`;
-let current = [];
-for(const term of ["Third Term","Second Term","First Term"]){
-const matching = results.filter(r =>
-r.session === currentStudent.session && r.term === term);
-if(matching.length){ current = matching; break; }
-}
-const currentIds = new Set(current.map(r => r.id));
-const previous = results.filter(r => !currentIds.has(r.id));
-studentCurrent = current;
+
+const split = splitCurrentTerm(results, currentStudent);
+studentCurrent = split.current;
 studentAll = results;
-$("currentResult").innerHTML = rows(current);
-$("previousResult").innerHTML = rows(previous);
+
+$("currentResult").innerHTML = split.pending
+? `<div class="message">Your ${escapeHTML(currentStudent.session)} results have not been published yet.</div>`
+: (split.currentTerm
+? `<p><strong>${escapeHTML(split.currentTerm)}</strong> \u2014 ${escapeHTML(currentStudent.session)}</p>`
++ rows(split.current)
+: rows(split.current));
+$("previousResult").innerHTML = rows(split.previous);
 $("entireResult").innerHTML = rows(results);
 }

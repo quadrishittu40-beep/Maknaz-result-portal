@@ -1,0 +1,265 @@
+// Offline tests for the portal API handlers.
+//
+// Mocks global fetch, so every handler branch can be exercised without a
+// database or any credentials:  node tests/handlers.test.cjs
+'use strict';
+
+process.env.SUPABASE_URL = 'https://proj.supabase.co';
+process.env.SUPABASE_SERVICE_ROLE_KEY = 'service-role-key';
+process.env.PORTAL_JWT_SECRET = 'unit-test-secret';
+
+const lib = require('../api/_lib');
+const handleStaffLogin = require('../api/login/staff');
+const handleStudentLogin = require('../api/login/student');
+const handleStudents = require('../api/students');
+const handleStudentAction = require('../api/students/[...path]');
+const handleResults = require('../api/results');
+const handleMe = require('../api/me');
+
+let pass = 0, fail = 0;
+const ok = (c, label, extra) => {
+  if (c) { pass++; console.log('  PASS  ' + label); }
+  else { fail++; console.log('  FAIL  ' + label + (extra !== undefined ? '  -> ' + JSON.stringify(extra) : '')); }
+};
+
+// ---------------------------------------------------------------- mocks
+
+const STAFF_UID = 'aaaaaaaa-0000-0000-0000-000000000001';
+const STUDENT_UID = 'bbbbbbbb-0000-0000-0000-000000000002';
+
+let calls = [];
+let routes = {};
+function route(match, respond) { routes[match] = respond; }
+
+global.fetch = async (url, opts) => {
+  const u = String(url);
+  const o = opts || {};
+  calls.push({ url: u, method: o.method || 'GET', body: o.body, headers: o.headers || {} });
+  // Match on the request path only. A join URL such as
+  // portal_results?select=*,portal_students(name) mentions both tables in
+  // its query string, but only portal_results is the resource being fetched.
+  const path = u.split('?')[0];
+  for (const key of Object.keys(routes).sort((a, b) => b.length - a.length)) {
+    if (path.includes(key)) {
+      const r = await routes[key](u, o);
+      return {
+        ok: r.status >= 200 && r.status < 300,
+        status: r.status,
+        text: async () => (r.body === undefined ? '' : JSON.stringify(r.body)),
+        json: async () => r.body,
+      };
+    }
+  }
+  return { ok: false, status: 404, text: async () => JSON.stringify({ message: 'no mock for ' + u }), json: async () => ({}) };
+};
+
+function mockRes() {
+  return {
+    statusCode: null, payload: null, headers: {},
+    setHeader(k, v) { this.headers[k] = v; },
+    status(c) { this.statusCode = c; return this; },
+    send(s) { this.payload = s ? JSON.parse(s) : null; return this; },
+  };
+}
+async function call(handler, { method = 'GET', body, token, query } = {}) {
+  const res = mockRes();
+  const headers = {};
+  if (token) headers.authorization = 'Bearer ' + token;
+  await handler({ method, headers, body: body || {}, query: query || {} }, res);
+  return res;
+}
+const staffToken = () => lib.issueToken({ sub: STAFF_UID, r: 'admin' });
+const studentToken = (sid) => lib.issueToken({ sub: STUDENT_UID, r: 'student', sid: sid || 'MIA-2026-0001' });
+
+function studentRow(over) {
+  return Object.assign({
+    id: 'MIA-2026-0001', auth_user_id: STUDENT_UID, name: 'Aisha Bello',
+    date_of_birth: '2011-04-02', gender: 'Female', class_name: 'Primary 5',
+    session: '2026/2027', guardian: 'Mr Bello', phone: '0800', status: 'Active',
+  }, over || {});
+}
+
+async function main() {
+  console.log('\n=== login/staff ===');
+  route('auth/v1/token', () => ({ status: 400, body: { error: 'invalid_grant' } }));
+  let r = await call(handleStaffLogin, { method: 'POST', body: { email: 'a@b.c', password: 'x' } });
+  ok(r.statusCode === 401, 'bad password -> 401');
+  ok(r.payload.message === 'Incorrect email or password.', 'generic message, no enumeration', r.payload);
+
+  route('auth/v1/token', () => ({ status: 200, body: { user: { id: STAFF_UID } } }));
+  route('mia_accounts', () => ({ status: 200, body: [] }));
+  r = await call(handleStaffLogin, { method: 'POST', body: { email: 'a@b.c', password: 'x' } });
+  ok(r.statusCode === 403, 'valid password but no mia_accounts row -> 403', r.payload);
+
+  route('mia_accounts', () => ({ status: 200, body: [{ user_id: STAFF_UID, display_name: 'Admin', role: 'student' }] }));
+  r = await call(handleStaffLogin, { method: 'POST', body: { email: 'a@b.c', password: 'x' } });
+  ok(r.statusCode === 403, 'role=student is refused staff login -> 403', r.payload);
+
+  route('mia_accounts', () => ({ status: 200, body: [{ user_id: STAFF_UID, display_name: 'Academy', role: 'admin' }] }));
+  r = await call(handleStaffLogin, { method: 'POST', body: { email: '  ADMIN@Example.COM ', password: 'x' } });
+  ok(r.statusCode === 200, 'admin role -> 200');
+  ok(!!r.payload.token && r.payload.name === 'Academy', 'token + display name returned', r.payload);
+  const tokenCall = calls.filter(c => c.url.includes('auth/v1/token')).pop();
+  ok(JSON.parse(tokenCall.body).email === 'admin@example.com', 'email is trimmed and lowercased before auth');
+
+  r = await call(handleStaffLogin, { method: 'POST', body: { email: '', password: '' } });
+  ok(r.statusCode === 400, 'empty credentials -> 400');
+  r = await call(handleStaffLogin, { method: 'GET' });
+  ok(r.statusCode === 405, 'GET -> 405');
+
+  console.log('\n=== login/student ===');
+  route('portal_students', () => ({ status: 200, body: [] }));
+  r = await call(handleStudentLogin, { method: 'POST', body: { studentId: 'MIA-2026-0009', password: 'x' } });
+  ok(r.statusCode === 401 && r.payload.message === 'Incorrect Student ID or password.',
+     'unknown student -> same generic 401', r.payload);
+
+  route('portal_students', () => ({ status: 200, body: [studentRow({ auth_user_id: null })] }));
+  r = await call(handleStudentLogin, { method: 'POST', body: { studentId: 'MIA-2026-0001', password: 'x' } });
+  ok(r.statusCode === 401, 'student with no auth user -> 401 (not a 500)');
+
+  route('portal_students', () => ({ status: 200, body: [studentRow()] }));
+  route('auth/v1/token', () => ({ status: 400, body: {} }));
+  r = await call(handleStudentLogin, { method: 'POST', body: { studentId: 'MIA-2026-0001', password: 'wrong' } });
+  ok(r.statusCode === 401, 'wrong student password -> 401');
+
+  route('auth/v1/token', () => ({ status: 200, body: { user: { id: STUDENT_UID } } }));
+  r = await call(handleStudentLogin, { method: 'POST', body: { studentId: 'mia-2026-0001', password: 'right' } });
+  ok(r.statusCode === 200, 'correct credentials -> 200 (id case-insensitive)');
+  ok(r.payload.student.className === 'Primary 5', 'returns the mapped student shape', r.payload);
+  const tokCall = calls.filter(c => c.url.includes('auth/v1/token')).pop();
+  ok(JSON.parse(tokCall.body).email === 'mia-2026-0001@students.maknaz.local', 'uses the synthetic email');
+
+  console.log('\n=== auth guards ===');
+  r = await call(handleStudents, {});
+  ok(r.statusCode === 401, 'students list needs a token');
+  r = await call(handleStudents, { token: studentToken() });
+  ok(r.statusCode === 403, 'student token refused on staff route');
+  r = await call(handleResults, { token: studentToken() });
+  ok(r.statusCode === 403, 'student token refused on results route');
+  r = await call(handleMe, { token: staffToken() });
+  ok(r.statusCode === 403, 'staff token refused on /api/me');
+  r = await call(handleMe, { token: 'not-a-token' });
+  ok(r.statusCode === 401, 'garbage token -> 401');
+
+  console.log('\n=== GET /api/students ===');
+  route('portal_students', () => ({ status: 200, body: [studentRow(), studentRow({ id: 'MIA-2026-0002', status: 'Graduated' })] }));
+  r = await call(handleStudents, { token: staffToken() });
+  ok(r.statusCode === 200 && r.payload.length === 2, 'returns both students');
+  ok(r.payload[0].className === 'Primary 5' && r.payload[1].status === 'Graduated', 'mapped correctly');
+
+  console.log('\n=== POST /api/students ===');
+  r = await call(handleStudents, { method: 'POST', token: staffToken(), body: { name: 'X', session: 's', password: 'password1' } });
+  ok(r.statusCode === 400 && /class/i.test(r.payload.message), 'missing class -> 400');
+  r = await call(handleStudents, { method: 'POST', token: staffToken(), body: { name: 'X', className: 'P5', session: 's', password: '123' } });
+  ok(r.statusCode === 400 && /6 characters/.test(r.payload.message), 'short password -> 400');
+
+  route('rpc/portal_next_student_id', () => ({ status: 200, body: 'MIA-2026-0007' }));
+  route('auth/v1/admin/users', () => ({ status: 200, body: { id: STUDENT_UID, email: 'x' } }));
+  route('portal_students', (u, o) => {
+    if ((o.method || 'GET') === 'POST') return { status: 201, body: [studentRow({ id: 'MIA-2026-0007', name: 'New Kid' })] };
+    return { status: 200, body: [] };
+  });
+  r = await call(handleStudents, {
+    method: 'POST', token: staffToken(),
+    body: { name: 'New Kid', className: 'P5', session: '2026/2027', password: 'password1' },
+  });
+  ok(r.statusCode === 201, 'valid registration -> 201', r.payload);
+  ok(r.payload.student.id === 'MIA-2026-0007', 'id comes from the DB function, not the client');
+  const insert = calls.filter(c => c.url.includes('portal_students') && c.method === 'POST').pop();
+  ok(JSON.parse(insert.body).auth_user_id === STUDENT_UID, 'student row links the auth user');
+  ok(!JSON.stringify(insert.body).includes('password1'), 'the password is never stored in the students table');
+
+  // duplicate id -> 409
+  route('portal_students', (u, o) => ((o.method || 'GET') === 'POST' ? { status: 409, body: { message: 'duplicate key' } } : { status: 200, body: [] }));
+  r = await call(handleStudents, {
+    method: 'POST', token: staffToken(),
+    body: { name: 'Dup', className: 'P5', session: 's', password: 'password1' },
+  });
+  ok(r.statusCode === 409, 'duplicate student id -> 409', r.payload);
+
+  console.log('\n=== POST /api/results ===');
+  route('portal_students', () => ({ status: 200, body: [{ id: 'MIA-2026-0001' }] }));
+  route('portal_results', (u, o) => {
+    const b = JSON.parse(o.body);
+    return { status: 201, body: [Object.assign({ id: 'r1' }, b)] };
+  });
+  r = await call(handleResults, {
+    method: 'POST', token: staffToken(),
+    body: { studentId: 'MIA-2026-0001', session: '2026/2027', term: 'First Term', className: 'P5',
+            subject: 'Tawheed', totalQuestions: 50, correctAnswers: 45, score: 5, grade: 'F' },
+  });
+  ok(r.statusCode === 201 && r.payload.score === 90 && r.payload.grade === 'A',
+     'server overrides client score and grade (45/50 -> 90, A)', r.payload);
+  const ins = calls.filter(c => c.url.includes('portal_results') && c.method === 'POST').pop();
+  ok(JSON.parse(ins.body).author_id === STAFF_UID, 'author_id is the signed-in staff member');
+  ok(JSON.parse(ins.body).date === undefined, 'date is set by the database, not the client');
+
+  r = await call(handleResults, {
+    method: 'POST', token: staffToken(),
+    body: { studentId: 'MIA-2026-0001', session: 's', term: 't', className: 'c', subject: 'x', score: 250 },
+  });
+  ok(r.statusCode === 400, 'score over 100 -> 400', r.payload);
+  r = await call(handleResults, { method: 'POST', token: staffToken(), body: { studentId: 'MIA-2026-0001' } });
+  ok(r.statusCode === 400, 'missing session/term/class/subject -> 400');
+
+  route('portal_students', () => ({ status: 200, body: [] }));
+  r = await call(handleResults, {
+    method: 'POST', token: staffToken(),
+    body: { studentId: 'MIA-9999-9999', session: 's', term: 't', className: 'c', subject: 'x', score: 50 },
+  });
+  ok(r.statusCode === 404, 'unknown student -> 404', r.payload);
+
+  console.log('\n=== GET /api/results (join) ===');
+  route('portal_results', () => ({ status: 200, body: [
+    { id: 'r1', student_id: 'MIA-2026-0001', portal_students: { name: 'Aisha Bello' },
+      session: '2026/2027', term: 'First Term', class_name: 'Primary 5', subject: 'Tawheed',
+      examination: 'CBT', total_questions: 50, correct_answers: 45, score: '90.00', grade: 'A',
+      date: '2026-11-01T00:00:00Z' },
+  ] }));
+  r = await call(handleResults, { token: staffToken() });
+  ok(r.statusCode === 200 && r.payload[0].studentName === 'Aisha Bello', 'embeds studentName from the join');
+  ok(r.payload[0].score === 90 && r.payload[0].className === 'Primary 5', 'numeric score + className');
+  ok(!('portal_students' in r.payload[0]), 'raw join object is stripped from the response');
+
+  console.log('\n=== GET /api/me ===');
+  route('portal_students', () => ({ status: 200, body: [studentRow()] }));
+  route('portal_results', () => ({ status: 200, body: [
+    { id: 'r2', student_id: 'MIA-2026-0001', session: '2026/2027', term: 'First Term',
+      class_name: 'Primary 5', subject: 'Fiqh', score: 88, grade: 'A', date: '2026-11-02T00:00:00Z' },
+  ] }));
+  r = await call(handleMe, { token: studentToken() });
+  ok(r.statusCode === 200, 'student me -> 200');
+  ok(r.payload.student.id === 'MIA-2026-0001' && r.payload.results.length === 1, 'returns own record + results');
+  const meQuery = calls.filter(c => c.url.includes('portal_results')).pop();
+  ok(meQuery.url.includes('student_id=eq.MIA-2026-0001'), 'scoped to the token holder, never a query param');
+
+  console.log('\n=== PUT promote / graduate ===');
+  route('portal_students', () => ({ status: 200, body: [studentRow({ class_name: 'Primary 6', session: '2027/2028' })] }));
+  r = await call(handleStudentAction, {
+    method: 'PUT', token: staffToken(),
+    query: { path: ['MIA-2026-0001', 'promote'] },
+    body: { className: 'Primary 6', session: '2027/2028' },
+  });
+  ok(r.statusCode === 200 && r.payload.student.className === 'Primary 6', 'promote updates class + session');
+  const patch = calls.filter(c => c.method === 'PATCH').pop();
+  ok(JSON.parse(patch.body).session === '2027/2028', 'session is updated too');
+
+  r = await call(handleStudentAction, { method: 'PUT', token: staffToken(), query: { path: ['MIA-2026-0001', 'promote'] }, body: {} });
+  ok(r.statusCode === 400, 'promote without a class -> 400');
+  r = await call(handleStudentAction, { method: 'PUT', token: staffToken(), query: { path: ['MIA-2026-0001', 'explode'] } });
+  ok(r.statusCode === 404, 'unknown action -> 404');
+  r = await call(handleStudentAction, { method: 'PUT', token: studentToken(), query: { path: ['MIA-2026-0001', 'graduate'] } });
+  ok(r.statusCode === 403, 'student cannot graduate themselves');
+
+  console.log('\n=== robustness ===');
+  route('portal_students', () => ({ status: 500, body: { message: 'boom', details: 'secret' } }));
+  r = await call(handleStudents, { token: staffToken() });
+  ok(r.statusCode === 500, 'upstream 500 -> 500');
+  ok(!JSON.stringify(r.payload).includes('secret'), 'internal details are not leaked to the client');
+
+  console.log('\n' + '-'.repeat(46));
+  console.log(pass + ' passed, ' + fail + ' failed');
+  process.exitCode = fail ? 1 : 0;
+}
+
+main().catch(e => { console.error('ABORTED', e); process.exitCode = 1; });
