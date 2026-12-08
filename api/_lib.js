@@ -20,6 +20,13 @@ function env(name) {
   return v;
 }
 
+// Result reminder emails are on unless explicitly switched off. They stay a
+// no-op until RESEND_API_KEY exists, so this flag only controls whether the
+// hook runs at all.
+function emailRemindersEnabled() {
+  return String(process.env.EMAIL_REMINDERS_ENABLED || 'true').toLowerCase() !== 'false';
+}
+
 // ---------------------------------------------------------------- responses
 
 function setBaseHeaders(res) {
@@ -305,6 +312,7 @@ function toStudent(row) {
     session: row.session,
     guardian: row.guardian || '',
     phone: row.phone || '',
+    email: row.email || '',
     status: row.status || 'Active',
   };
 }
@@ -324,6 +332,7 @@ function toResult(row) {
     id: row.id,
     studentId: row.student_id,
     studentName: row.student_name || '',
+    studentEmail: row.student_email || '',
     session: row.session,
     term: row.term,
     className: row.class_name,
@@ -356,6 +365,7 @@ module.exports = {
   authUserById,
   ensureStudentAuthUser,
   gradeForScore,
+  emailRemindersEnabled,
   toStudent,
   toResult,
   toStaffAccount,

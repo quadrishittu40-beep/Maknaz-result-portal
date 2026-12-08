@@ -30,6 +30,7 @@ $("studentTable").innerHTML = list.length ? list.map(s => `
 <td>${escapeHTML(s.className)}</td>
 <td>${escapeHTML(s.session)}</td>
 <td>${escapeHTML(s.status || "Active")}</td>
+<td>${s.email ? "\u2713" : "\u2014"}</td>
 <td>
 <button class="secondary" data-view="${escapeHTML(s.id)}">View</button>
 <button class="secondary" data-pdf="${escapeHTML(s.id)}">PDF</button>
@@ -38,7 +39,7 @@ ${s.status === "Graduated" ? "" :
 `<button class="secondary" data-graduate="${escapeHTML(s.id)}">Graduate</button>`}
 </td>
 </tr>`).join("") :
-`<tr><td colspan="6">No students found.</td></tr>`;
+`<tr><td colspan="7">No students found.</td></tr>`;
 }
 // Guarded: a renamed element id must not kill every handler below it.
 $("studentSearch")?.addEventListener("input", renderStudents);

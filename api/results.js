@@ -2,6 +2,7 @@
 //   GET  -> all results, joined with student names   (staff)
 //   POST -> add a result                             (staff)
 const lib = require('./_lib');
+const reminders = require('./_reminders');
 
 module.exports = async function handler(req, res) {
   if (req.method === 'OPTIONS') return lib.send(res, 204, {});
@@ -9,7 +10,7 @@ module.exports = async function handler(req, res) {
     if (req.method === 'GET') {
       if (!lib.requireStaff(req, res)) return;
       const rows = await lib.sb(
-        'portal_results?select=*,portal_students(name)&order=date.desc'
+        'portal_results?select=*,portal_students(name,email)&order=date.desc'
       );
       return lib.send(
         res,
@@ -17,6 +18,7 @@ module.exports = async function handler(req, res) {
         (rows || []).map(function (r) {
           const withName = Object.assign({}, r, {
             student_name: r.portal_students ? r.portal_students.name : '',
+            student_email: r.portal_students ? r.portal_students.email || '' : '',
           });
           delete withName.portal_students;
           return lib.toResult(withName);
@@ -63,13 +65,15 @@ module.exports = async function handler(req, res) {
       }
       score = Math.round(score * 100) / 100;
 
-      // Confirm the student exists so we fail with a clear message.
+      // Confirm the student exists so we fail with a clear message, and grab
+      // the name and reminder address we need for the notification.
       const found = await lib.sb(
-        'portal_students?select=id&id=eq.' + encodeURIComponent(studentId)
+        'portal_students?select=id,name,email&id=eq.' + encodeURIComponent(studentId)
       );
       if (!Array.isArray(found) || !found.length) {
         return lib.fail(res, 404, 'That student could not be found.');
       }
+      const studentRow = found[0];
 
       const inserted = await lib.sb('portal_results', {
         method: 'POST',
@@ -90,7 +94,25 @@ module.exports = async function handler(req, res) {
       });
 
       const row = Array.isArray(inserted) ? inserted[0] : inserted;
-      return lib.send(res, 201, { result: lib.toResult(row), grade: row.grade, score });
+
+      // Email the student. Best-effort by design: the result is already
+      // stored, so a mail problem must not turn a successful save into an
+      // error the staff member would try to repeat.
+      const saved = lib.toResult(row);
+      let reminder = { status: 'not-attempted' };
+      if (lib.emailRemindersEnabled()) {
+        reminder = await reminders.notifyNewResult(
+          { id: studentId, name: studentRow.name, email: studentRow.email || '' },
+          saved
+        );
+      }
+
+      return lib.send(res, 201, {
+        result: saved,
+        grade: row.grade,
+        score,
+        reminder: reminder.status,
+      });
     }
 
     return lib.fail(res, 405, 'Method not allowed');
