@@ -86,6 +86,29 @@ async function main() {
   ok(r.statusCode === 401, 'bad password -> 401');
   ok(r.payload.message === 'Incorrect email or password.', 'generic message, no enumeration', r.payload);
 
+  // A broken auth service must not be reported as a wrong password. This
+  // exact case (Supabase returning 500 "Database error querying schema")
+  // made a real, valid login look like a bad password.
+  route('auth/v1/token', () => ({
+    status: 500,
+    body: { code: 500, error_code: 'unexpected_failure', msg: 'Database error querying schema' },
+  }));
+  r = await call(handleStaffLogin, { method: 'POST', body: { email: 'a@b.c', password: 'x' } });
+  ok(r.statusCode === 502, 'auth service 500 -> 502, not a fake bad password', r.payload);
+  ok(
+    !/incorrect email or password/i.test(r.payload.message),
+    'upstream failure is not reported as wrong credentials',
+    r.payload
+  );
+
+  route('auth/v1/token', () => ({ status: 429, body: { msg: 'Too many requests' } }));
+  r = await call(handleStaffLogin, { method: 'POST', body: { email: 'a@b.c', password: 'x' } });
+  ok(r.statusCode === 502, 'auth rate limit -> 502, not a fake bad password', r.payload);
+
+  route('auth/v1/token', () => ({ status: 401, body: { msg: 'Invalid login credentials' } }));
+  r = await call(handleStaffLogin, { method: 'POST', body: { email: 'a@b.c', password: 'x' } });
+  ok(r.statusCode === 401, '401 from auth is still a normal bad password');
+
   route('auth/v1/token', () => ({ status: 200, body: { user: { id: STAFF_UID } } }));
   route('mia_accounts', () => ({ status: 200, body: [] }));
   r = await call(handleStaffLogin, { method: 'POST', body: { email: 'a@b.c', password: 'x' } });

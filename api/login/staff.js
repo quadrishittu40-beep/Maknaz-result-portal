@@ -49,6 +49,11 @@ module.exports = async function handler(req, res) {
     });
   } catch (err) {
     console.error('login/staff failed:', err);
+    // 502 means the auth service answered but failed; keep its message so the
+    // user is not told to keep retrying a password that is actually correct.
+    if (err.status === 502) {
+      return lib.fail(res, 502, err.message);
+    }
     const status = err.status && err.status < 500 ? err.status : 500;
     return lib.fail(
       res,

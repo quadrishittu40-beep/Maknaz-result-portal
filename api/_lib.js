@@ -172,6 +172,15 @@ function studentEmail(studentId) {
   return clean + '@' + SYNTHETIC_DOMAIN;
 }
 
+// Verify a password against Supabase Auth.
+//
+// Returns the auth user on success, or null when Supabase says the
+// credentials are wrong (400/401 - a normal "bad login").
+//
+// Anything else (5xx, rate limiting, a misconfigured key) is NOT a bad
+// password and must not be reported as one: doing so tells the user their
+// password is wrong when the service is actually broken, and hides real
+// outages. Those cases throw a 502 so the caller reports a server problem.
 async function authLogin(email, password) {
   const url = env('SUPABASE_URL').replace(/\/$/, '') + '/auth/v1/token?grant_type=password';
   const res = await fetch(url, {
@@ -182,8 +191,23 @@ async function authLogin(email, password) {
     },
     body: JSON.stringify({ email, password }),
   });
-  if (!res.ok) return null;
-  const data = await res.json();
+
+  const text = await res.text();
+  let data = null;
+  if (text) { try { data = JSON.parse(text); } catch (e) { data = null; } }
+
+  if (res.status === 400 || res.status === 401) return null; // wrong credentials
+
+  if (!res.ok) {
+    const detail = (data && (data.msg || data.message || data.error_code)) || '';
+    console.error('authLogin upstream failure:', res.status, detail);
+    const err = new Error(
+      "The sign-in service is temporarily unavailable. Please try again in a moment."
+    );
+    err.status = 502;
+    throw err;
+  }
+
   return data && data.user ? data.user : null;
 }
 
