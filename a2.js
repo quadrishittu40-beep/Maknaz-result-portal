@@ -15,6 +15,8 @@ $(id).classList.add("active");
 if(id === "students") renderStudents();
 if(id === "records") renderRecords();
 if(id === "addResult") loadStudentOptions();
+if(id === "staffAccounts") loadStaffAccounts();
+if(id === "account") loadAccount();
 };
 function renderStudents(){
 const term = ($("studentSearch").value || "").toLowerCase();

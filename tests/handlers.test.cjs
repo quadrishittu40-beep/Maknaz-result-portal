@@ -15,6 +15,8 @@ const handleStudents = require('../api/students');
 const handleStudentAction = require('../api/students/[...path]');
 const handleResults = require('../api/results');
 const handleMe = require('../api/me');
+const handleStaff = require('../api/staff');
+const handlePassword = require('../api/staff/password');
 
 let pass = 0, fail = 0;
 const ok = (c, label, extra) => {
@@ -279,6 +281,84 @@ async function main() {
   r = await call(handleStudents, { token: staffToken() });
   ok(r.statusCode === 500, 'upstream 500 -> 500');
   ok(!JSON.stringify(r.payload).includes('secret'), 'internal details are not leaked to the client');
+
+  console.log('\n=== staff accounts (admin only) ===');
+  route('mia_accounts', () => ({ status: 200, body: [
+    { user_id: STAFF_UID, display_name: 'Academy', role: 'admin' },
+  ] }));
+  route('auth/v1/admin/users', () => ({ status: 200, body: [
+    { id: STAFF_UID, email: 'maknazulirfanacademy@gmail.com' },
+  ] }));
+
+  const teacherToken = () => lib.issueToken({ sub: STAFF_UID, r: 'teacher' });
+
+  r = await call(handleStaff, { token: teacherToken() });
+  ok(r.statusCode === 403, 'teacher cannot list staff accounts');
+  r = await call(handleStaff, { token: studentToken() });
+  ok(r.statusCode === 403, 'student cannot list staff accounts');
+  r = await call(handleStaff, {});
+  ok(r.statusCode === 401, 'anonymous cannot list staff accounts');
+
+  r = await call(handleStaff, { token: staffToken() });
+  ok(r.statusCode === 200, 'admin can list staff accounts');
+  ok(r.payload[0].email === 'maknazulirfanacademy@gmail.com', 'email is joined from auth.users', r.payload);
+  ok(!('password' in r.payload[0]) && !('hash' in r.payload[0]), 'no secrets in the staff list');
+
+  const addBody = { email: 'new.teacher@example.com', name: 'Ustadh Ibrahim', password: 'secret123', role: 'teacher' };
+
+  r = await call(handleStaff, { method: 'POST', token: teacherToken(), body: addBody });
+  ok(r.statusCode === 403, 'teacher cannot create staff accounts');
+
+  route('auth/v1/admin/users', () => ({ status: 200, body: { id: 'cccccccc-0000-0000-0000-000000000003', email: 'new.teacher@example.com' } }));
+  r = await call(handleStaff, { method: 'POST', token: staffToken(), body: addBody });
+  ok(r.statusCode === 201, 'admin creates a staff account');
+  const createCall = calls.filter(c => c.url.includes('auth/v1/admin/users') && c.method === 'POST').pop();
+  const createPayload = JSON.parse(createCall.body);
+  ok(createPayload.email_confirm === true, 'new staff are email-confirmed so they can sign in');
+
+  const linkCall = calls.filter(c => c.url.includes('mia_accounts') && c.method === 'POST').pop();
+  ok(JSON.parse(linkCall.body).role === 'teacher', 'role is stored in mia_accounts');
+
+  r = await call(handleStaff, { method: 'POST', token: staffToken(), body: Object.assign({}, addBody, { email: 'not-an-email' }) });
+  ok(r.statusCode === 400, 'invalid email -> 400');
+  r = await call(handleStaff, { method: 'POST', token: staffToken(), body: Object.assign({}, addBody, { password: '123' }) });
+  ok(r.statusCode === 400, 'short password -> 400');
+  r = await call(handleStaff, { method: 'POST', token: staffToken(), body: Object.assign({}, addBody, { role: 'owner' }) });
+  ok(r.statusCode === 400, 'unknown role -> 400');
+  r = await call(handleStaff, { method: 'POST', token: staffToken(), body: Object.assign({}, addBody, { name: '' }) });
+  ok(r.statusCode === 400, 'missing name -> 400');
+
+  route('auth/v1/admin/users', () => ({ status: 422, body: { msg: 'User already registered' } }));
+  r = await call(handleStaff, { method: 'POST', token: staffToken(), body: addBody });
+  ok(r.statusCode === 409, 'duplicate email -> 409');
+
+  console.log('\n=== change own password ===');
+  route('auth/v1/admin/users', (u, o) => {
+    if (o.method === 'GET') return { status: 200, body: { id: STAFF_UID, email: 'me@example.com' } };
+    return { status: 200, body: { id: STAFF_UID } };
+  });
+  route('auth/v1/token', () => ({ status: 400, body: { msg: 'Invalid login credentials' } }));
+  r = await call(handlePassword, { method: 'POST', token: staffToken(), body: { currentPassword: 'wrong', newPassword: 'brandnew123' } });
+  ok(r.statusCode === 401, 'wrong current password -> 401');
+  ok(/current password is incorrect/i.test(r.payload.message), 'says the current password was wrong', r.payload);
+
+  route('auth/v1/token', () => ({ status: 200, body: { user: { id: STAFF_UID } } }));
+  r = await call(handlePassword, { method: 'POST', token: staffToken(), body: { currentPassword: 'rightpass', newPassword: 'brandnew123' } });
+  ok(r.statusCode === 200, 'correct current password changes it');
+  const putCall = calls.filter(c => c.url.includes('auth/v1/admin/users/') && c.method === 'PUT').pop();
+  ok(putCall && JSON.parse(putCall.body).password === 'brandnew123', 'new password sent to Auth');
+
+  r = await call(handlePassword, { method: 'POST', token: staffToken(), body: { currentPassword: 'x', newPassword: 'short' } });
+  ok(r.statusCode === 400, 'new password too short -> 400');
+  r = await call(handlePassword, { method: 'POST', token: staffToken(), body: { currentPassword: 'same', newPassword: 'same' } });
+  ok(r.statusCode === 400, 'new password identical to old -> 400');
+  r = await call(handlePassword, { method: 'POST', body: { currentPassword: 'a', newPassword: 'abcdef' } });
+  ok(r.statusCode === 401, 'anonymous cannot change a password');
+
+  route('auth/v1/admin/users', () => ({ status: 500, body: { msg: 'boom' } }));
+  r = await call(handlePassword, { method: 'POST', token: staffToken(), body: { currentPassword: 'a', newPassword: 'abcdef' } });
+  ok(r.statusCode === 500, 'upstream failure -> 500');
+  ok(!/boom/.test(r.payload.message), 'internal auth detail not leaked');
 
   console.log('\n' + '-'.repeat(46));
   console.log(pass + ' passed, ' + fail + ' failed');
