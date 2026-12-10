@@ -1,0 +1,309 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>MAKNAZUL ’IRFAN FOUNDATION CONSULT — Dynamic Logo Suite</title>
+<link rel="icon" type="image/png" href="maknazul-emblem-64.png">
+<style>
+  :root {
+    --green: #042F19;
+    --green-2: #073B23;
+    --gold: #CB9D43;
+    --gold-light: #E1B761;
+    --ivory: #F7F1E3;
+    --ink: #10231A;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: "Segoe UI", system-ui, -apple-system, Helvetica, Arial, sans-serif;
+    background: var(--green);
+    color: var(--ivory);
+    line-height: 1.55;
+  }
+  h1, h2, h3 { font-family: Georgia, "Times New Roman", serif; font-weight: 600; letter-spacing: 0.02em; }
+  h1 { font-size: clamp(26px, 4vw, 40px); margin: 0 0 6px; color: var(--gold-light); }
+  h2 { font-size: clamp(20px, 2.6vw, 27px); color: var(--gold-light); margin: 0 0 14px; }
+  p  { margin: 0.5em 0; }
+  a { color: var(--gold-light); }
+  .wrap { max-width: 1120px; margin: 0 auto; padding: 0 20px; }
+
+  header.site {
+    padding: 46px 0 26px;
+    text-align: center;
+    background:
+      radial-gradient(1200px 340px at 50% -80px, rgba(203,157,67,0.18), transparent 70%),
+      var(--green);
+    border-bottom: 1px solid rgba(203,157,67,0.35);
+  }
+  header.site .kicker {
+    text-transform: uppercase; letter-spacing: 0.34em; font-size: 12px;
+    color: var(--gold); margin-bottom: 10px;
+  }
+
+  section { padding: 34px 0; }
+  section.alt { background: var(--green-2); }
+
+  .stage {
+    border-radius: 18px;
+    padding: clamp(22px, 5vw, 56px);
+    display: flex; align-items: center; justify-content: center;
+    min-height: 240px;
+    box-shadow: 0 14px 40px rgba(0,0,0,0.35);
+  }
+  .stage.dark { background: var(--green); border: 1px solid rgba(203,157,67,0.35); }
+  .stage.ivory { background: var(--ivory); }
+  .stage.white { background: #ffffff; border: 1px solid #e4ddc9; }
+  .stage img { width: 100%; max-width: 860px; height: auto; display: block; }
+  .stage.tall img { max-width: 560px; }
+
+  .grid { display: grid; gap: 22px; }
+  .grid.two { grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); }
+  .grid.three { grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); }
+
+  .card {
+    background: rgba(255,255,255,0.045);
+    border: 1px solid rgba(203,157,67,0.28);
+    border-radius: 14px;
+    padding: 20px 22px;
+  }
+  .card h3 { margin: 0 0 8px; font-size: 17px; color: var(--gold-light); }
+  .card p { font-size: 14.5px; opacity: 0.88; }
+
+  .toolbar { display: flex; gap: 12px; flex-wrap: wrap; justify-content: center; margin-top: 18px; }
+  button {
+    font: inherit; font-size: 14px; font-weight: 600; letter-spacing: 0.06em;
+    padding: 10px 20px; border-radius: 999px; cursor: pointer;
+    border: 1px solid var(--gold); background: transparent; color: var(--gold-light);
+    transition: background .15s ease, color .15s ease;
+  }
+  button:hover { background: var(--gold); color: var(--green); }
+  button.active { background: var(--gold); color: var(--green); }
+
+  .sizes { display: flex; align-items: flex-end; gap: 26px; flex-wrap: wrap; justify-content: center; }
+  .sizes figure { margin: 0; text-align: center; font-size: 12px; letter-spacing: 0.08em; color: var(--gold); }
+  .sizes img { display: block; margin: 0 auto 8px; border-radius: 10px; }
+  .sizes .checker {
+    background-image:
+      linear-gradient(45deg, rgba(255,255,255,.06) 25%, transparent 25%),
+      linear-gradient(-45deg, rgba(255,255,255,.06) 25%, transparent 25%),
+      linear-gradient(45deg, transparent 75%, rgba(255,255,255,.06) 75%),
+      linear-gradient(-45deg, transparent 75%, rgba(255,255,255,.06) 75%);
+    background-size: 16px 16px;
+    background-position: 0 0, 0 8px, 8px -8px, -8px 0;
+    padding: 12px; border-radius: 12px;
+  }
+
+  .swatches { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 14px; }
+  .swatch { border-radius: 12px; overflow: hidden; border: 1px solid rgba(255,255,255,0.14); font-size: 13px; }
+  .swatch .chip { height: 74px; }
+  .swatch .meta { padding: 9px 12px; background: rgba(0,0,0,0.28); }
+  .swatch .meta strong { display: block; letter-spacing: 0.04em; }
+  .swatch .meta span { opacity: 0.75; font-family: ui-monospace, Menlo, Consolas, monospace; }
+
+  table.files { width: 100%; border-collapse: collapse; font-size: 14px; }
+  table.files th, table.files td { text-align: left; padding: 9px 10px; border-bottom: 1px solid rgba(203,157,67,0.22); }
+  table.files th { color: var(--gold-light); font-size: 12.5px; text-transform: uppercase; letter-spacing: 0.12em; }
+  table.files td:first-child { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 13px; }
+  table.files tr:hover td { background: rgba(255,255,255,0.04); }
+
+  .note {
+    border-left: 3px solid var(--gold);
+    background: rgba(203,157,67,0.1);
+    padding: 12px 16px; border-radius: 0 10px 10px 0;
+    font-size: 14.5px;
+  }
+
+  footer.site {
+    padding: 30px 0 44px; text-align: center; font-size: 13.5px;
+    color: rgba(247,241,227,0.7);
+    border-top: 1px solid rgba(203,157,67,0.3);
+    margin-top: 20px;
+  }
+  code { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 0.92em; color: var(--gold-light); }
+</style>
+</head>
+<body>
+
+<header class="site">
+  <div class="wrap">
+    <div class="kicker">Brand identity · dynamic logo suite</div>
+    <h1>MAKNAZUL ’IRFAN FOUNDATION CONSULT</h1>
+    <p>Islamic Ceremonies Service — animated vector logo, rendered live from SVG below.</p>
+  </div>
+</header>
+
+<section>
+  <div class="wrap">
+    <h2>Primary lockup — dark surfaces</h2>
+    <div class="stage dark">
+      <img id="heroLogo" src="maknazul-logo-dark.svg"
+           alt="MAKNAZUL ’IRFAN FOUNDATION CONSULT — Islamic Ceremonies Service, animated logo on deep green">
+    </div>
+    <div class="toolbar">
+      <button id="btnMotion" class="active" type="button">◉ Motion on</button>
+      <a href="maknazul-logo-dark.svg" download><button type="button">↓ SVG</button></a>
+      <a href="maknazul-logo-dark-2000.png" download><button type="button">↓ PNG 2000</button></a>
+    </div>
+    <p style="text-align:center;font-size:13.5px;opacity:.75;margin-top:12px">
+      Motion toggle swaps the animated file for the identical static twin — the artwork never changes, only the animation.
+    </p>
+  </div>
+</section>
+
+<section class="alt">
+  <div class="wrap">
+    <h2>Light surfaces</h2>
+    <div class="grid two">
+      <div>
+        <div class="stage ivory">
+          <img src="maknazul-logo-light.svg"
+               alt="Logo on ivory background, animated">
+        </div>
+        <p style="text-align:center;font-size:13.5px;opacity:.8">Ivory / cream — certificates, letterhead, print</p>
+      </div>
+      <div>
+        <div class="stage white">
+          <img src="maknazul-logo-light.svg"
+               alt="Logo on white background, animated">
+        </div>
+        <p style="text-align:center;font-size:13.5px;opacity:.8">Pure white — web pages, documents</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <h2>Stacked lockup — banners &amp; signage</h2>
+    <div class="grid two">
+      <div class="stage dark tall">
+        <img src="maknazul-logo-stacked-dark.svg" alt="Stacked logo on deep green, animated">
+      </div>
+      <div class="stage ivory tall">
+        <img src="maknazul-logo-stacked-light.svg" alt="Stacked logo on ivory, animated">
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="alt">
+  <div class="wrap">
+    <h2>Emblem &amp; icon sizes</h2>
+    <div class="grid two" style="align-items:start">
+      <div class="stage dark" style="min-height:300px">
+        <img src="maknazul-emblem.svg" alt="Animated emblem — mihrab doorway, crescent, octagram" style="max-width:320px">
+      </div>
+      <div class="card">
+        <h3>Pixel ladder</h3>
+        <p>The emblem carries its own disc, so it works on any background down to favicon size.</p>
+        <div class="sizes checker" style="margin-top:14px">
+          <figure><img src="maknazul-emblem-144.png" width="144" height="144" alt="144 px">144</figure>
+          <figure><img src="maknazul-emblem-64.png" width="64" height="64" alt="64 px">64</figure>
+          <figure><img src="maknazul-emblem-32.png" width="32" height="32" alt="32 px">32</figure>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <h2>The mark</h2>
+    <div class="grid three">
+      <div class="card">
+        <h3>Mihrab doorway</h3>
+        <p>The pointed arch is the threshold of the ceremony — every service the Foundation
+           renders (nikkah, aqiqah, walimah, graduations) begins by passing through it.</p>
+      </div>
+      <div class="card">
+        <h3>Crescent &amp; light</h3>
+        <p>A gold crescent hangs in the doorway above a spill of light — guidance, celebration,
+           and the Islamic calendar that governs ceremony dates.</p>
+      </div>
+      <div class="card">
+        <h3>Octagram &amp; orbit</h3>
+        <p>The eight-point khatim star (two overlapping squares) frames the mark, jewelled at
+           its inner points, while a dotted ring slowly orbits — the dynamic heart of the logo.</p>
+      </div>
+    </div>
+    <div class="note" style="margin-top:18px">
+      <strong>Living motion, calm by design:</strong> the ring orbits once every 90&nbsp;s, the star
+      breathes on a 7&nbsp;s cycle, crescent glow and sparkles drift, and a single gold shimmer
+      sweeps the wordmark. An entrance sequence plays once on load. Everything stops automatically
+      for visitors with <code>prefers-reduced-motion</code>, and in print — the
+      <code>-static</code> twins are pixel-identical at rest.
+    </div>
+  </div>
+</section>
+
+<section class="alt">
+  <div class="wrap">
+    <h2>Palette &amp; type</h2>
+    <div class="swatches">
+      <div class="swatch"><div class="chip" style="background:#042F19"></div><div class="meta"><strong>Seal Green</strong><span>#042F19</span></div></div>
+      <div class="swatch"><div class="chip" style="background:#0B4A2C"></div><div class="meta"><strong>Emblem Field</strong><span>#0B4A2C</span></div></div>
+      <div class="swatch"><div class="chip" style="background:#15714B"></div><div class="meta"><strong>Doorway Light</strong><span>#15714B</span></div></div>
+      <div class="swatch"><div class="chip" style="background:#CB9D43"></div><div class="meta"><strong>Foundation Gold</strong><span>#CB9D43</span></div></div>
+      <div class="swatch"><div class="chip" style="background:#E1B761"></div><div class="meta"><strong>Gold Light</strong><span>#E1B761</span></div></div>
+      <div class="swatch"><div class="chip" style="background:#F7F1E3"></div><div class="meta" style="color:#F7F1E3"><strong>Ivory</strong><span>#F7F1E3</span></div></div>
+    </div>
+    <div class="grid two" style="margin-top:20px">
+      <div class="card">
+        <h3>Wordmark — Cinzel SemiBold</h3>
+        <p>Roman inscriptional capitals, outlined into the SVG so the logo never depends on an
+           installed font. Gold gradient fill with a light sweep.</p>
+      </div>
+      <div class="card">
+        <h3>Support — Montserrat</h3>
+        <p><code>FOUNDATION CONSULT</code> in Medium with wide tracking;
+           <code>ISLAMIC CEREMONIES SERVICE</code> in Regular beneath the rule.
+           Both fonts are SIL OFL and may be embedded freely.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <h2>Files</h2>
+    <table class="files">
+      <thead><tr><th>File</th><th>Use</th></tr></thead>
+      <tbody>
+        <tr><td>maknazul-logo-dark.svg</td><td>Horizontal lockup, animated — deep-green / dark surfaces</td></tr>
+        <tr><td>maknazul-logo-light.svg</td><td>Horizontal lockup, animated — ivory / white surfaces</td></tr>
+        <tr><td>maknazul-logo-stacked-dark.svg</td><td>Stacked lockup, animated — banners, social headers</td></tr>
+        <tr><td>maknazul-logo-stacked-light.svg</td><td>Stacked lockup, animated — print on light</td></tr>
+        <tr><td>maknazul-emblem.svg</td><td>Emblem only, animated — avatars, app tiles</td></tr>
+        <tr><td>*-static.svg</td><td>Identical artwork, motion removed — print, PDF, legacy tools</td></tr>
+        <tr><td>maknazul-emblem-{32…1024}.png</td><td>Transparent raster exports — icons, PWA, documents</td></tr>
+        <tr><td>maknazul-logo-{dark,light}-2000.png</td><td>High-res horizontal lockups for sharing</td></tr>
+        <tr><td>generate_logo.py</td><td>Regenerates every file above from source geometry</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<footer class="site">
+  <div class="wrap">
+    MAKNAZUL ’IRFAN FOUNDATION CONSULT · Islamic Ceremonies Service<br>
+    Logo suite generated by <code>brand/generate_logo.py</code> — Cinzel &amp; Montserrat © The Cinzel / Montserrat Project Authors, SIL OFL 1.1.
+  </div>
+</footer>
+
+<script>
+  (function () {
+    var img = document.getElementById('heroLogo');
+    var btn = document.getElementById('btnMotion');
+    var on = true;
+    btn.addEventListener('click', function () {
+      on = !on;
+      img.src = on ? 'maknazul-logo-dark.svg' : 'maknazul-logo-dark-static.svg';
+      btn.textContent = on ? '◉ Motion on' : '◎ Motion off';
+      btn.classList.toggle('active', on);
+    });
+  })();
+</script>
+</body>
+</html>

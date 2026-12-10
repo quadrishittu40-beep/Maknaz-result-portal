@@ -1,0 +1,73 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" id="mke" role="img" aria-label="MAKNAZUL ’IRFAN emblem">
+  <title>MAKNAZUL 'IRFAN FOUNDATION CONSULT emblem</title>
+  <defs>
+    <radialGradient id="mke-panel" cx="50%" cy="42%" r="72%">
+      <stop offset="0" stop-color="#0B4A2C"/>
+      <stop offset="0.65" stop-color="#073B23"/>
+      <stop offset="1" stop-color="#042F19"/>
+    </radialGradient>
+    <linearGradient id="mke-arch" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#0A4A2C"/>
+      <stop offset="1" stop-color="#15714B"/>
+    </linearGradient>
+    <radialGradient id="mke-doorlight" cx="50%" cy="50%" r="50%">
+      <stop offset="0" stop-color="#F2D998" stop-opacity="0.55"/>
+      <stop offset="1" stop-color="#F2D998" stop-opacity="0"/>
+    </radialGradient>
+    <filter id="mke-glow" x="-60%" y="-60%" width="220%" height="220%">
+      <feGaussianBlur stdDeviation="3.2"/>
+    </filter>
+    <clipPath id="mke-archclip"><path d="M91.00,164.00L91.00,118.00A58.00,58.00 0 0 1 120.00,67.77A58.00,58.00 0 0 1 149.00,118.00L149.00,164.00Z"/></clipPath>
+  </defs>
+  <style>
+    #mke .mk-em {
+      animation: mkIn 0.75s cubic-bezier(0.22, 0.8, 0.3, 1) backwards;
+    }
+    #mke .mk-em { animation-delay: 0.05s; }
+    #mke .mk-ring {
+      transform-box: fill-box; transform-origin: center;
+      animation: mkSpin 90s linear infinite;
+    }
+    #mke .mk-star {
+      transform-box: fill-box; transform-origin: center;
+      animation: mkBreathe 7s ease-in-out infinite;
+    }
+    #mke .mk-glow { animation: mkGlow 4.5s ease-in-out infinite; }
+    #mke .mk-tw {
+      transform-box: fill-box; transform-origin: center;
+      animation: mkTw 3.4s ease-in-out infinite;
+    }
+    #mke .mk-tw-b { animation-delay: 1.4s; }
+    #mke .mk-tw-c { animation-delay: 2.2s; }
+    @keyframes mkIn { from { opacity: 0; transform: translateY(6px); } }
+    @keyframes mkSpin { to { transform: rotate(360deg); } }
+    @keyframes mkBreathe { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.015); } }
+    @keyframes mkGlow { 0%, 100% { opacity: 0.3; } 50% { opacity: 0.7; } }
+    @keyframes mkTw { 0%, 100% { transform: scale(1); opacity: 0.75; } 50% { transform: scale(1.4); opacity: 1; } }
+    @media (prefers-reduced-motion: reduce) {
+      #mke * { animation: none !important; }
+    }
+    @media print {
+      #mke * { animation: none !important; }
+    }
+  </style>
+  <g class="mk-em">
+    <circle cx="120.0" cy="120.0" r="112.0" fill="url(#mke-panel)"/>
+    <circle cx="120.0" cy="120.0" r="112.0" fill="none" stroke="#CB9D43" stroke-width="3.4"/>
+    <circle cx="120.0" cy="120.0" r="103.0" fill="none" stroke="#E1B761" stroke-width="1" opacity="0.6"/>
+    <path d="M120.00,44.00L142.26,66.26L173.74,66.26L173.74,97.74L196.00,120.00L173.74,142.26L173.74,173.74L142.26,173.74L120.00,196.00L97.74,173.74L66.26,173.74L66.26,142.26L44.00,120.00L66.26,97.74L66.26,66.26L97.74,66.26Z" fill="#05331D" fill-opacity="0.5" stroke="#CB9D43" stroke-width="1.7" stroke-linejoin="round" class="mk-star"/>
+    <circle cx="142.26" cy="66.26" r="1.6" fill="#F2D998" class="mk-tw"/><circle cx="173.74" cy="97.74" r="1.6" fill="#F2D998"/><circle cx="173.74" cy="142.26" r="1.6" fill="#F2D998"/><circle cx="142.26" cy="173.74" r="1.6" fill="#F2D998"/><circle cx="97.74" cy="173.74" r="1.6" fill="#F2D998"/><circle cx="66.26" cy="142.26" r="1.6" fill="#F2D998" class="mk-tw mk-tw-b"/><circle cx="66.26" cy="97.74" r="1.6" fill="#F2D998"/><circle cx="97.74" cy="66.26" r="1.6" fill="#F2D998"/>
+    <g clip-path="url(#mke-archclip)">
+      <ellipse cx="120.0" cy="146" rx="32" ry="26" fill="url(#mke-doorlight)"/>
+    </g>
+    <path d="M91.00,164.00L91.00,118.00A58.00,58.00 0 0 1 120.00,67.77A58.00,58.00 0 0 1 149.00,118.00L149.00,164.00Z" fill="url(#mke-arch)" stroke="#CB9D43" stroke-width="2.4" stroke-linejoin="round"/>
+    <path d="M128.19,109.81A13.50,13.50 0 1 1 115.33,90.52A11.60,11.60 0 1 0 128.19,109.81Z" fill="#F2D998" filter="url(#mke-glow)" class="mk-glow"/>
+    <path d="M128.19,109.81A13.50,13.50 0 1 1 115.33,90.52A11.60,11.60 0 1 0 128.19,109.81Z" fill="#CB9D43"/>
+    <path d="M134.00,88.80Q134.83,93.17 139.20,94.00Q134.83,94.83 134.00,99.20Q133.17,94.83 128.80,94.00Q133.17,93.17 134.00,88.80Z" fill="#F2D998" class="mk-tw"/>
+    <path d="M104.00,69.60Q104.70,73.30 108.40,74.00Q104.70,74.70 104.00,78.40Q103.30,74.70 99.60,74.00Q103.30,73.30 104.00,69.60Z" fill="#E1B761" class="mk-tw mk-tw-b"/>
+    <path d="M136.00,69.60Q136.70,73.30 140.40,74.00Q136.70,74.70 136.00,78.40Q135.30,74.70 131.60,74.00Q135.30,73.30 136.00,69.60Z" fill="#E1B761" class="mk-tw mk-tw-c"/>
+    <circle cx="120.0" cy="120.0" r="92.5" fill="none" stroke="#F2D998"
+            stroke-width="2.1" stroke-linecap="round" stroke-dasharray="0.01 8.99"
+            opacity="0.9" class="mk-ring"/>
+  </g>
+</svg>
