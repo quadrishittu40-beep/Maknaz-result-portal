@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Register your school — Maknaz Schools Portal</title>
+<meta name="theme-color" content="#043b72">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<header>
+  <h1>REGISTER YOUR SCHOOL</h1>
+  <p>Results, grading and report cards — 30 days free, no card required</p>
+</header>
+
+<div class="container">
+
+  <div class="card center">
+    <h2 class="portal-title">Simple pricing, per school, per term</h2>
+    <div id="planGrid" class="price-grid">
+      <p style="opacity:.6">Loading plans&hellip;</p>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2 class="portal-title">Create your account</h2>
+    <p>This creates the school and its first administrator account. You can add
+       teachers and students right after signing in.</p>
+    <div id="signupMessage" class="message hidden"></div>
+    <form id="signupForm">
+      <div class="form-grid">
+        <div class="form-group">
+          <label>School Name</label>
+          <input id="schoolName" placeholder="Example: Grace Academy" required>
+        </div>
+        <div class="form-group">
+          <label>Administrator Name</label>
+          <input id="adminName" placeholder="Example: Mrs Adeyemi" required>
+        </div>
+        <div class="form-group">
+          <label>Administrator Email</label>
+          <input id="adminEmail" type="email" placeholder="name@school.com" required>
+        </div>
+        <div class="form-group">
+          <label>Phone Number</label>
+          <input id="schoolPhone" type="tel" placeholder="Example: 0800 000 0000">
+        </div>
+        <div class="form-group">
+          <label>School Address</label>
+          <input id="schoolAddress" placeholder="Street, city, state">
+        </div>
+        <div class="form-group">
+          <label>Password</label>
+          <input id="adminPassword" type="password" minlength="6" placeholder="At least 6 characters" required>
+        </div>
+      </div>
+      <button class="success" type="submit"> CREATE MY SCHOOL </button>
+    </form>
+  </div>
+
+  <div class="card hidden" id="signupSuccess">
+    <h2 class="portal-title">&#10003; School created</h2>
+    <p>Your school <strong id="createdSchool"></strong> is ready.</p>
+    <p>Your free trial runs <strong id="createdTrial"></strong>. Renew any time from the
+       billing page.</p>
+    <div class="navbar">
+      <button class="primary" onclick="goToPortal()"> GO TO THE PORTAL </button>
+      <button class="secondary" onclick="location.href='billing.html'"> BILLING &amp; PLANS </button>
+    </div>
+  </div>
+
+</div>
+
+<footer>
+  MAKNAZ SCHOOLS PORTAL<br>
+  <a href="index.html">Staff login</a> &nbsp;&middot;&nbsp; <a href="billing.html">Billing</a>
+</footer>
+
+<script src="config.js"></script>
+<script src="signup.js"></script>
+</body>
+</html>

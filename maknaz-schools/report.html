@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Report Card — Maknaz Schools Portal</title>
+<meta name="theme-color" content="#043b72">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<header class="no-print">
+  <h1>STUDENT REPORT CARD</h1>
+  <p>Maknaz Schools Portal</p>
+</header>
+
+<div class="container">
+
+  <div class="card no-print">
+    <h2 class="portal-title">Choose what to print</h2>
+    <div id="reportMessage" class="message hidden"></div>
+    <div class="form-grid">
+      <div class="form-group">
+        <label>Student</label>
+        <select id="pickStudent"></select>
+      </div>
+      <div class="form-group">
+        <label>Session</label>
+        <select id="pickSession"></select>
+      </div>
+      <div class="form-group">
+        <label>Term</label>
+        <select id="pickTerm"></select>
+      </div>
+    </div>
+    <div class="navbar" style="margin-top:15px;">
+      <button class="primary" id="buildBtn"> BUILD REPORT CARD </button>
+      <button class="success" id="printBtn"> PRINT / SAVE AS PDF </button>
+      <button class="secondary" onclick="location.href='index.html'"> BACK TO PORTAL </button>
+    </div>
+  </div>
+
+  <div class="report-card" id="reportCard">
+    <div class="report-head">
+      <h2 id="reportSchool">SCHOOL NAME</h2>
+      <p>Termly Student Report Card</p>
+    </div>
+
+    <div class="report-meta">
+      <div><strong>Student Name:</strong> <span id="metaName">&mdash;</span></div>
+      <div><strong>Student ID:</strong> <span id="metaId">&mdash;</span></div>
+      <div><strong>Class:</strong> <span id="metaClass">&mdash;</span></div>
+      <div><strong>Session:</strong> <span id="metaSession">&mdash;</span></div>
+      <div><strong>Term:</strong> <span id="metaTerm">&mdash;</span></div>
+      <div><strong>Guardian:</strong> <span id="metaGuardian">&mdash;</span></div>
+    </div>
+
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Subject</th><th>Examination</th><th>Score (%)</th><th>Grade</th></tr></thead>
+        <tbody id="reportRows">
+          <tr><td colspan="4" style="opacity:.6">Choose a student, session and term, then press Build.</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="report-summary">
+      <div class="stat"><h3>Subjects</h3><strong id="sumSubjects">0</strong></div>
+      <div class="stat"><h3>Total Score</h3><strong id="sumTotal">0</strong></div>
+      <div class="stat"><h3>Average</h3><strong id="sumAverage">0</strong></div>
+      <div class="stat"><h3>Overall Grade</h3><strong id="sumGrade">—</strong></div>
+      <div class="stat"><h3>Class Position</h3><strong id="sumPosition">—</strong></div>
+    </div>
+
+    <div class="report-sign">
+      <div><div class="line">Class Teacher</div></div>
+      <div><div class="line">Head Teacher / Principal</div></div>
+    </div>
+    <p style="text-align:center;color:#888;font-size:12px;margin-top:20px;">
+      Printed from Maknaz Schools Portal on <span id="printDate"></span>
+    </p>
+  </div>
+
+</div>
+
+<footer class="no-print">MAKNAZ SCHOOLS PORTAL &mdash; Results &amp; Report Cards</footer>
+
+<script src="config.js"></script>
+<script src="report.js"></script>
+</body>
+</html>
