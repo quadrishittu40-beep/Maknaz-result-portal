@@ -10,7 +10,7 @@
 //      page navigations.
 // It also reloads open pages once a new version takes control, so a device
 // cannot keep running last week's code indefinitely.
-const CACHE = "maknazul-portal-v5";
+const CACHE = "maknazul-portal-v6";
 
 const SHELL = [
   "./",
@@ -22,6 +22,10 @@ const SHELL = [
   "a3.js",
   "a4.js",
   "a5.js",
+  "a6.js",
+  "a7.js",
+  "signup.html",
+  "billing.html",
   "manifest.webmanifest",
 ];
 

@@ -38,8 +38,26 @@ module.exports = async function handler(req, res) {
       return lib.fail(res, 403, 'Staff access only.');
     }
 
-    // 3. Issue our own session token.
-    const token = lib.issueToken({ sub: authUser.id, r: account.role });
+    // 3. Attach the school this staff member belongs to, if any. Staff with
+    // a school only ever see their school's rows (see _billing.scopeFilter);
+    // staff without one are the legacy single-tenant deployment.
+    let schoolId = null;
+    try {
+      const members = await lib.sb(
+        'portal_school_members?select=school_id&user_id=eq.' + encodeURIComponent(authUser.id)
+      );
+      const member = Array.isArray(members) ? members[0] : null;
+      schoolId = member ? member.school_id : null;
+    } catch (err) {
+      console.error('login/staff school lookup failed:', err.message);
+    }
+
+    // 4. Issue our own session token.
+    const token = lib.issueToken(
+      schoolId
+        ? { sub: authUser.id, r: account.role, school: schoolId }
+        : { sub: authUser.id, r: account.role }
+    );
 
     return lib.send(res, 200, {
       token,
@@ -47,6 +65,7 @@ module.exports = async function handler(req, res) {
       role: account.role,
       email,
       id: authUser.id,
+      schoolId,
       expiresIn: lib.SESSION_TTL_SECONDS,
     });
   } catch (err) {

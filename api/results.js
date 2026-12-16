@@ -1,16 +1,23 @@
 // /api/results
 //   GET  -> all results, joined with student names   (staff)
 //   POST -> add a result                             (staff)
+//
+// Rows are scoped to the staff member's school (see api/_billing.js), and
+// writes are blocked when the school's subscription has lapsed.
 const lib = require('./_lib');
+const billing = require('./_billing');
 const reminders = require('./_reminders');
 
 module.exports = async function handler(req, res) {
   if (req.method === 'OPTIONS') return lib.send(res, 204, {});
   try {
     if (req.method === 'GET') {
-      if (!lib.requireStaff(req, res)) return;
+      const staff = lib.requireStaff(req, res);
+      if (!staff) return;
       const rows = await lib.sb(
-        'portal_results?select=*,portal_students(name,email)&order=date.desc'
+        'portal_results?select=*,portal_students(name,email)&' +
+          billing.scopeFilter(staff) +
+          '&order=date.desc'
       );
       return lib.send(
         res,
@@ -29,6 +36,7 @@ module.exports = async function handler(req, res) {
     if (req.method === 'POST') {
       const staff = lib.requireStaff(req, res);
       if (!staff) return;
+      if (!(await billing.requireWriteAccess(staff, res))) return;
 
       const body = await lib.readBody(req);
       const studentId = String(body.studentId || '').trim().toUpperCase();
@@ -65,10 +73,12 @@ module.exports = async function handler(req, res) {
       }
       score = Math.round(score * 100) / 100;
 
-      // Confirm the student exists so we fail with a clear message, and grab
-      // the name and reminder address we need for the notification.
+      // Confirm the student exists **inside the caller's scope** so one
+      // school can never attach results to another school's students, and
+      // grab the name and reminder address for the notification.
       const found = await lib.sb(
-        'portal_students?select=id,name,email&id=eq.' + encodeURIComponent(studentId)
+        'portal_students?select=id,name,email&id=eq.' + encodeURIComponent(studentId) +
+          '&' + billing.scopeFilter(staff)
       );
       if (!Array.isArray(found) || !found.length) {
         return lib.fail(res, 404, 'That student could not be found.');
@@ -90,6 +100,7 @@ module.exports = async function handler(req, res) {
           score,
           grade: lib.gradeForScore(score),
           author_id: staff.sub,
+          school_id: billing.scopeValue(staff),
         },
       });
 

@@ -5,7 +5,12 @@
 //
 // Only admins may manage staff, so a teacher cannot promote themselves
 // or create new administrators.
+//
+// Staff are scoped to the admin's school (see api/_billing.js): a school
+// admin sees and creates only their own school's staff. Legacy admins (no
+// school) keep the original behaviour.
 const lib = require('./_lib');
+const billing = require('./_billing');
 
 // Roles that can sign in to the staff portal.
 const STAFF_ROLES = ['admin', 'teacher'];
@@ -30,9 +35,22 @@ module.exports = async function handler(req, res) {
       const admin = lib.requireAdmin(req, res);
       if (!admin) return;
 
-      const accounts = await lib.sb(
+      // School admins only see their own school's staff.
+      let memberIds = null;
+      if (admin.school) {
+        const members = await lib.sb(
+          'portal_school_members?select=user_id&school_id=eq.' + encodeURIComponent(admin.school)
+        );
+        memberIds = {};
+        (members || []).forEach(function (m) { memberIds[m.user_id] = true; });
+      }
+
+      let accounts = await lib.sb(
         'mia_accounts?select=user_id,display_name,role&order=display_name.asc'
       );
+      if (memberIds) {
+        accounts = (accounts || []).filter(function (row) { return memberIds[row.user_id]; });
+      }
 
       // Emails live in auth.users, not in mia_accounts. One extra call,
       // and a failure here must not hide the accounts themselves.
@@ -58,6 +76,7 @@ module.exports = async function handler(req, res) {
     if (req.method === 'POST') {
       const admin = lib.requireAdmin(req, res);
       if (!admin) return;
+      if (!(await billing.requireWriteAccess(admin, res))) return;
 
       const body = await lib.readBody(req);
       const email = String(body.email || '').trim().toLowerCase();
@@ -108,8 +127,18 @@ module.exports = async function handler(req, res) {
           headers: { Prefer: 'return=representation' },
           body: { user_id: created.id, display_name: name, role },
         });
+        // Link the new staff member to the admin's school, if any.
+        if (admin.school) {
+          await lib.sb('portal_school_members', {
+            method: 'POST',
+            body: { school_id: admin.school, user_id: created.id, role },
+          });
+        }
       } catch (err) {
         // Do not leave an orphaned auth user that could log in with no role.
+        await lib.sb('portal_school_members?user_id=eq.' + encodeURIComponent(created.id), {
+          method: 'DELETE',
+        }).catch(() => {});
         await lib.authAdmin('users/' + created.id, 'DELETE').catch(() => {});
         throw err;
       }

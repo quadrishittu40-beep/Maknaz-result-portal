@@ -1,20 +1,29 @@
 // /api/students
 //   GET  -> list all students            (staff)
 //   POST -> register a student           (staff)
+//
+// Rows are scoped to the staff member's school (see api/_billing.js):
+// school staff only ever touch their own school's students, and writes are
+// blocked when the school's subscription has lapsed.
 const lib = require('./_lib');
+const billing = require('./_billing');
 
 module.exports = async function handler(req, res) {
   if (req.method === 'OPTIONS') return lib.send(res, 204, {});
   try {
     if (req.method === 'GET') {
-      if (!lib.requireStaff(req, res)) return;
-      const rows = await lib.sb('portal_students?select=*&order=created_at.desc');
+      const staff = lib.requireStaff(req, res);
+      if (!staff) return;
+      const rows = await lib.sb(
+        'portal_students?select=*&' + billing.scopeFilter(staff) + '&order=created_at.desc'
+      );
       return lib.send(res, 200, (rows || []).map(lib.toStudent));
     }
 
     if (req.method === 'POST') {
       const staff = lib.requireStaff(req, res);
       if (!staff) return;
+      if (!(await billing.requireWriteAccess(staff, res))) return;
 
       const body = await lib.readBody(req);
       const name = String(body.name || '').trim();
@@ -32,6 +41,23 @@ module.exports = async function handler(req, res) {
       const studentEmail = String(body.email || '').trim().toLowerCase();
       if (studentEmail && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(studentEmail)) {
         return lib.fail(res, 400, 'Enter a valid email address, or leave it blank.');
+      }
+
+      // Plan limit: schools on a paid plan (or trial) cannot grow past it.
+      if (staff.school) {
+        const access = await billing.writeAccess(staff);
+        const limit = await billing.studentLimit(staff.school, access.subscription);
+        const existing = await lib.sb(
+          'portal_students?select=id&school_id=eq.' + encodeURIComponent(staff.school)
+        );
+        const count = Array.isArray(existing) ? existing.length : 0;
+        if (limit !== Infinity && count >= limit) {
+          return lib.fail(
+            res,
+            402,
+            'Your plan allows up to ' + limit + ' students. Upgrade on the billing page to add more.'
+          );
+        }
       }
 
       // Generate the id server-side so concurrent registrations cannot clash.
@@ -60,6 +86,7 @@ module.exports = async function handler(req, res) {
           phone: String(body.phone || '').trim() || null,
           email: studentEmail || null,
           status: 'Active',
+          school_id: billing.scopeValue(staff),
         },
       });
 
